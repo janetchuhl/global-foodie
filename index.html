@@ -1,0 +1,1251 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Global Foodie — AI Menu Translator</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,500;0,700;1,500&family=DM+Sans:ital,opsz,wght@0,9..40,300;0,9..40,400;0,9..40,500;0,9..40,600;1,9..40,300&display=swap" rel="stylesheet" />
+
+<style>
+/* ═══════════════════════════════════════════════════════════════════════════
+   DESIGN TOKENS
+═══════════════════════════════════════════════════════════════════════════ */
+:root {
+  --rust:        #C07252;  --rust-light:  #D4896A;  --rust-dark:   #A55C3A;
+  --forest:      #2D4A3E;  --forest-mid:  #3A5C4E;
+  --cream:       #FBF7F2;  --warm-white:  #FFFFFF;  --card-bg:     #FFFFFF;
+  --border:      #EDE8E2;
+  --text-dark:   #1A1A1A;  --text-mid:    #555550;  --text-light:  #8A8A85;
+  --warn-bg:     #FEF7F0;  --warn-border: #F0C9A0;
+  --green-bg:    #EAF2EE;  --green-text:  #276749;  --green-border:#9AE6B4;
+  --blue-bg:     #EBF4FF;  --blue-text:   #2B5AA0;  --blue-border: #90C3F5;
+  --purple-bg:   #F5F0FF;  --purple-text: #553C9A;  --purple-border:#C4B5FD;
+  --amber-bg:    #FFFBEB;  --amber-text:  #B7791F;  --amber-border: #F6E05E;
+  --success:     #48BB78;  --error-red:   #E53E3E;  --error-dark:  #C53030;
+  --shadow-sm:   0 2px 8px rgba(0,0,0,.06);
+  --shadow-md:   0 6px 24px rgba(0,0,0,.10);
+  --shadow-lg:   0 16px 48px rgba(0,0,0,.14);
+  --r-sm: 10px; --r-md: 16px; --r-lg: 24px; --r-xl: 32px;
+  --font-d: 'Playfair Display', Georgia, serif;
+  --font-b: 'DM Sans', sans-serif;
+  --font-m: 'Courier New', monospace;
+}
+
+/* ═══════════════════════════════════════════════════════════════════════════
+   RESET & BASE
+═══════════════════════════════════════════════════════════════════════════ */
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+html { scroll-behavior: smooth; }
+body { font-family: var(--font-b); background: var(--cream); color: var(--text-dark); min-height: 100vh; overflow-x: hidden; }
+.hidden { display: none !important; }
+
+/* ═══════════════════════════════════════════════════════════════════════════
+   SCREEN SYSTEM
+═══════════════════════════════════════════════════════════════════════════ */
+.screen { min-height: 100vh; display: none; flex-direction: column; animation: fadeUp .4s cubic-bezier(.22,1,.36,1) both; }
+.screen.active { display: flex; }
+@keyframes fadeUp { from{opacity:0;transform:translateY(14px)} to{opacity:1;transform:translateY(0)} }
+
+/* ═══════════════════════════════════════════════════════════════════════════
+   NAV & TAB BAR
+═══════════════════════════════════════════════════════════════════════════ */
+.nav-bar { display:flex; align-items:center; justify-content:space-between; padding:18px 24px; position:sticky; top:0; z-index:100; background:var(--forest); border-bottom:1px solid rgba(255,255,255,.08); }
+.nav-bar.light { background:var(--warm-white); border-bottom:1px solid var(--border); }
+.nav-logo { display:flex; align-items:center; gap:10px; font-family:var(--font-d); font-size:1.2rem; font-weight:700; color:#fff; cursor:pointer; }
+.nav-logo .globe { width:28px; height:28px; background:var(--rust); border-radius:50%; display:flex; align-items:center; justify-content:center; font-size:14px; }
+.nav-bar.light .nav-logo { color:var(--forest); }
+.nav-back { background:none; border:none; cursor:pointer; color:var(--forest); display:flex; align-items:center; gap:6px; font-family:var(--font-b); font-size:.9rem; font-weight:500; transition:opacity .2s; }
+.nav-back:hover { opacity:.7; }
+.nav-back svg { width:18px; height:18px; }
+.nav-title { font-weight:600; font-size:1rem; color:var(--text-dark); }
+.nav-icon-btn { background:none; border:none; cursor:pointer; color:var(--text-mid); display:flex; align-items:center; justify-content:center; width:32px; height:32px; border-radius:50%; transition:background .2s; }
+.nav-icon-btn:hover { background:var(--border); }
+.tab-bar { position:sticky; bottom:0; background:var(--warm-white); border-top:1px solid var(--border); display:flex; justify-content:space-around; padding:10px 0 18px; z-index:100; }
+.tab-item { display:flex; flex-direction:column; align-items:center; gap:4px; background:none; border:none; cursor:pointer; font-family:var(--font-b); font-size:.68rem; color:var(--text-light); font-weight:500; transition:color .2s; padding:4px 16px; }
+.tab-item.active { color:var(--rust); }
+.tab-item svg { width:20px; height:20px; }
+
+/* ═══════════════════════════════════════════════════════════════════════════
+   SERVER STATUS PILL
+═══════════════════════════════════════════════════════════════════════════ */
+.server-pill { display:inline-flex; align-items:center; gap:6px; font-size:.72rem; font-weight:600; padding:5px 12px; border-radius:50px; border:1px solid; transition:all .3s; }
+.server-pill.checking { background:#EDF2F7; color:var(--text-light); border-color:#CBD5E0; }
+.server-pill.online   { background:var(--green-bg); color:var(--green-text); border-color:var(--green-border); }
+.server-pill.offline  { background:#FFF5F5; color:var(--error-dark); border-color:#FEB2B2; }
+.server-pill.demo     { background:var(--amber-bg); color:var(--amber-text); border-color:var(--amber-border); }
+.srv-dot { width:7px; height:7px; border-radius:50%; flex-shrink:0; }
+.server-pill.checking .srv-dot { background:#A0AEC0; animation:pulse 1.2s infinite; }
+.server-pill.online   .srv-dot { background:var(--success); }
+.server-pill.offline  .srv-dot { background:var(--error-red); }
+.server-pill.demo     .srv-dot { background:#ECC94B; animation:pulse 1.2s infinite; }
+@keyframes pulse { 0%,100%{opacity:1} 50%{opacity:.4} }
+
+/* ═══════════════════════════════════════════════════════════════════════════
+   SCREEN 1 — LANDING
+═══════════════════════════════════════════════════════════════════════════ */
+.landing-hero { background:var(--forest); padding:40px 24px 48px; position:relative; overflow:hidden; }
+.landing-hero::before { content:''; position:absolute; top:-60px; right:-60px; width:220px; height:220px; background:radial-gradient(circle,rgba(192,114,82,.25) 0%,transparent 70%); border-radius:50%; }
+.landing-hero::after  { content:''; position:absolute; bottom:-40px; left:-30px; width:160px; height:160px; background:radial-gradient(circle,rgba(78,122,104,.3) 0%,transparent 70%); border-radius:50%; }
+.hero-eyebrow { display:inline-flex; align-items:center; gap:6px; font-size:.72rem; font-weight:600; letter-spacing:.12em; text-transform:uppercase; color:var(--rust-light); margin-bottom:16px; }
+.hero-title { font-family:var(--font-d); font-size:2.4rem; font-weight:700; color:#fff; line-height:1.15; margin-bottom:12px; }
+.hero-title em { font-style:italic; color:var(--rust-light); }
+.hero-sub { font-size:.92rem; color:rgba(255,255,255,.65); line-height:1.6; margin-bottom:32px; max-width:320px; }
+.cta-card { background:var(--rust); border-radius:var(--r-lg); padding:28px 24px; position:relative; overflow:hidden; z-index:1; margin:-32px 20px 0; box-shadow:var(--shadow-md); }
+.cta-card::before { content:''; position:absolute; top:-30px; right:-30px; width:120px; height:120px; background:rgba(255,255,255,.08); border-radius:50%; }
+.cta-icon { width:48px; height:48px; background:rgba(255,255,255,.2); border-radius:var(--r-sm); display:flex; align-items:center; justify-content:center; margin-bottom:14px; font-size:20px; }
+.cta-card h3 { font-family:var(--font-d); font-size:1.3rem; color:#fff; margin-bottom:6px; }
+.cta-card p  { font-size:.85rem; color:rgba(255,255,255,.75); line-height:1.5; margin-bottom:20px; }
+.btn-primary { display:inline-flex; align-items:center; gap:8px; background:#fff; color:var(--rust-dark); font-family:var(--font-b); font-size:.9rem; font-weight:600; border:none; border-radius:50px; padding:12px 24px; cursor:pointer; transition:transform .2s,box-shadow .2s; width:100%; justify-content:center; }
+.btn-primary:hover { transform:translateY(-2px); box-shadow:0 8px 24px rgba(0,0,0,.2); }
+.features-section { padding:28px 24px 16px; }
+.section-label { font-size:.78rem; font-weight:600; letter-spacing:.1em; text-transform:uppercase; color:var(--text-light); margin-bottom:16px; }
+.features-grid { display:grid; grid-template-columns:1fr 1fr; gap:12px; }
+.feature-card { background:var(--card-bg); border-radius:var(--r-md); padding:20px 16px; border:1px solid var(--border); box-shadow:var(--shadow-sm); }
+.feature-icon { width:38px; height:38px; border-radius:var(--r-sm); display:flex; align-items:center; justify-content:center; font-size:16px; margin-bottom:12px; }
+.feature-icon.rust   { background:#FEF0E8; }
+.feature-icon.forest { background:var(--green-bg); }
+.feature-card h4 { font-size:.88rem; font-weight:600; color:var(--text-dark); margin-bottom:4px; }
+.feature-card p  { font-size:.75rem; color:var(--text-light); line-height:1.4; }
+.recent-section { padding:8px 24px 100px; }
+.recent-list { display:flex; flex-direction:column; gap:10px; }
+.recent-item { background:var(--card-bg); border-radius:var(--r-md); padding:14px 16px; display:flex; align-items:center; gap:14px; border:1px solid var(--border); cursor:pointer; transition:transform .2s,box-shadow .2s; }
+.recent-item:hover { transform:translateX(4px); box-shadow:var(--shadow-sm); }
+.recent-thumb { width:52px; height:52px; border-radius:var(--r-sm); background:var(--border); flex-shrink:0; display:flex; align-items:center; justify-content:center; font-size:24px; }
+.recent-info { flex:1; min-width:0; }
+.recent-info h4 { font-size:.9rem; font-weight:600; color:var(--text-dark); margin-bottom:2px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.recent-info p  { font-size:.75rem; color:var(--text-light); }
+.tag-pill { display:inline-flex; align-items:center; gap:4px; font-size:.7rem; font-weight:600; padding:3px 8px; border-radius:50px; border:1px solid; flex-shrink:0; }
+.tag-pill.italian  { background:#FEF0E8; color:#A55C3A; border-color:#F0C9A0; }
+.tag-pill.thai     { background:var(--green-bg); color:var(--forest); border-color:var(--green-border); }
+.tag-pill.japanese { background:var(--purple-bg); color:var(--purple-text); border-color:var(--purple-border); }
+
+/* ═══════════════════════════════════════════════════════════════════════════
+   SCREEN 2 — UPLOAD
+═══════════════════════════════════════════════════════════════════════════ */
+.upload-hero { position:relative; background:#1A1A18; min-height:280px; display:flex; align-items:center; justify-content:center; overflow:hidden; }
+.upload-hero-bg { position:absolute; inset:0; background:radial-gradient(ellipse at 30% 60%,rgba(192,114,82,.15) 0%,transparent 60%),radial-gradient(ellipse at 70% 20%,rgba(45,74,62,.2) 0%,transparent 60%),#1A1A18; }
+.scan-frame { position:relative; z-index:1; width:240px; height:180px; display:flex; align-items:center; justify-content:center; }
+.scan-corner { position:absolute; width:28px; height:28px; border-color:#fff; border-style:solid; opacity:.9; }
+.scan-corner.tl { top:0; left:0; border-width:3px 0 0 3px; border-radius:4px 0 0 0; }
+.scan-corner.tr { top:0; right:0; border-width:3px 3px 0 0; border-radius:0 4px 0 0; }
+.scan-corner.bl { bottom:0; left:0; border-width:0 0 3px 3px; border-radius:0 0 0 4px; }
+.scan-corner.br { bottom:0; right:0; border-width:0 3px 3px 0; border-radius:0 0 4px 0; }
+.scan-preview { width:100%; height:100%; object-fit:cover; border-radius:4px; display:none; }
+.scan-placeholder { display:flex; flex-direction:column; align-items:center; gap:10px; color:rgba(255,255,255,.5); font-size:.78rem; text-align:center; }
+.scan-placeholder .cam-icon { width:44px; height:44px; border:2px solid rgba(255,255,255,.25); border-radius:50%; display:flex; align-items:center; justify-content:center; font-size:20px; }
+.scan-hints { position:absolute; bottom:16px; left:0; right:0; display:flex; justify-content:center; gap:10px; z-index:2; }
+.scan-hint { background:rgba(0,0,0,.55); backdrop-filter:blur(8px); border-radius:50px; padding:6px 12px; font-size:.72rem; color:rgba(255,255,255,.85); display:flex; align-items:center; gap:5px; border:1px solid rgba(255,255,255,.1); }
+.upload-body { padding:24px; flex:1; }
+.server-status-row { margin-bottom:16px; }
+.drop-zone { border:2px dashed var(--border); border-radius:var(--r-lg); padding:36px 24px; text-align:center; background:var(--card-bg); cursor:pointer; transition:border-color .2s,background .2s; margin-bottom:20px; position:relative; }
+.drop-zone:hover, .drop-zone.drag-over { border-color:var(--rust); background:#FEF7F2; }
+.drop-zone input[type="file"] { position:absolute; inset:0; opacity:0; cursor:pointer; }
+.drop-icon { width:56px; height:56px; background:#FEF0E8; border-radius:50%; display:flex; align-items:center; justify-content:center; margin:0 auto 14px; font-size:24px; }
+.drop-zone h3 { font-size:1rem; font-weight:600; color:var(--text-dark); margin-bottom:6px; }
+.drop-zone p  { font-size:.82rem; color:var(--text-light); margin-bottom:4px; }
+.browse-link  { color:var(--rust); font-weight:600; }
+.file-info-strip { display:none; align-items:center; gap:10px; background:var(--green-bg); border:1px solid var(--green-border); border-radius:var(--r-sm); padding:10px 14px; font-size:.8rem; color:var(--green-text); font-weight:500; margin-bottom:16px; }
+.file-info-strip.visible { display:flex; }
+.file-info-strip .fi-name { flex:1; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.file-info-strip .fi-remove { background:none; border:none; cursor:pointer; color:var(--green-text); font-size:16px; opacity:.7; }
+.file-info-strip .fi-remove:hover { opacity:1; }
+.upload-progress-bar { display:none; background:var(--card-bg); border:1px solid var(--border); border-radius:var(--r-md); padding:14px 16px; margin-bottom:16px; }
+.upload-progress-bar.visible { display:block; }
+.upload-progress-bar label { font-size:.78rem; font-weight:600; color:var(--text-mid); display:flex; justify-content:space-between; margin-bottom:8px; }
+.upload-progress-bar .track { height:6px; background:var(--border); border-radius:3px; overflow:hidden; }
+.upload-progress-bar .fill  { height:100%; background:var(--rust); border-radius:3px; transition:width .2s; width:0%; }
+.btn-capture { width:100%; background:var(--rust); color:#fff; font-family:var(--font-b); font-size:1rem; font-weight:600; border:none; border-radius:50px; padding:16px 24px; cursor:pointer; display:flex; align-items:center; justify-content:center; gap:10px; transition:background .2s,transform .2s,box-shadow .2s; margin-bottom:16px; }
+.btn-capture:hover:not(:disabled) { background:var(--rust-dark); transform:translateY(-2px); box-shadow:0 8px 24px rgba(192,114,82,.35); }
+.btn-capture:disabled { opacity:.45; cursor:not-allowed; }
+.upload-tips { display:flex; flex-direction:column; gap:10px; }
+.tip-item { display:flex; align-items:flex-start; gap:10px; font-size:.82rem; color:var(--text-mid); line-height:1.4; }
+.tip-dot  { width:6px; height:6px; border-radius:50%; background:var(--rust-light); margin-top:5px; flex-shrink:0; }
+
+/* ═══════════════════════════════════════════════════════════════════════════
+   SCREEN 3 — PROCESSING
+═══════════════════════════════════════════════════════════════════════════ */
+.processing-body { flex:1; padding:28px 24px; display:flex; flex-direction:column; gap:20px; }
+.processing-preview { border-radius:var(--r-md); overflow:hidden; position:relative; height:190px; background:var(--border); flex-shrink:0; }
+.processing-preview img { width:100%; height:100%; object-fit:cover; display:block; }
+.processing-overlay { position:absolute; inset:0; background:linear-gradient(to bottom,transparent 40%,rgba(45,74,62,.75)); display:flex; align-items:flex-end; padding:16px; }
+.processing-overlay span { font-size:.82rem; color:rgba(255,255,255,.9); font-weight:500; }
+.progress-track { height:4px; background:var(--border); border-radius:2px; overflow:hidden; margin-bottom:4px; }
+.progress-fill  { height:100%; background:var(--rust); border-radius:2px; transition:width .5s ease; width:0%; }
+.progress-label { font-size:.72rem; color:var(--text-light); text-align:right; }
+.steps-card { background:var(--card-bg); border-radius:var(--r-lg); padding:22px; border:1px solid var(--border); box-shadow:var(--shadow-sm); }
+.steps-title { font-size:.75rem; font-weight:600; letter-spacing:.08em; text-transform:uppercase; color:var(--text-light); margin-bottom:18px; }
+.step-item { display:flex; align-items:center; gap:14px; padding:10px 0; border-bottom:1px solid var(--border); }
+.step-item:last-child { border-bottom:none; padding-bottom:0; }
+.step-num { width:32px; height:32px; border-radius:50%; display:flex; align-items:center; justify-content:center; font-size:.8rem; font-weight:700; flex-shrink:0; transition:all .4s; }
+.step-num.pending { background:var(--border); color:var(--text-light); }
+.step-num.active  { background:var(--rust); color:#fff; animation:stepPulse 1.2s infinite; }
+.step-num.done    { background:var(--forest); color:#fff; }
+.step-num.done::after { content:'✓'; }
+.step-num.error   { background:var(--error-red); color:#fff; }
+@keyframes stepPulse { 0%,100%{box-shadow:0 0 0 0 rgba(192,114,82,.4)} 50%{box-shadow:0 0 0 8px rgba(192,114,82,0)} }
+.step-info { flex:1; }
+.step-info h4 { font-size:.9rem; font-weight:600; color:var(--text-dark); margin-bottom:2px; }
+.step-info p  { font-size:.75rem; color:var(--text-light); }
+.step-spinner { width:18px; height:18px; border:2px solid var(--border); border-top-color:var(--rust); border-radius:50%; animation:spin .8s linear infinite; display:none; }
+.step-item.active .step-spinner { display:block; }
+.step-check { color:var(--forest); display:none; font-size:16px; }
+.step-item.done .step-check { display:block; }
+@keyframes spin { to{transform:rotate(360deg)} }
+.ocr-preview-card { background:var(--card-bg); border-radius:var(--r-lg); padding:18px; border:1px solid var(--border); }
+.ocr-preview-card h4 { font-size:.78rem; font-weight:600; text-transform:uppercase; letter-spacing:.08em; color:var(--text-light); margin-bottom:10px; display:flex; align-items:center; justify-content:space-between; }
+.ocr-copy-btn { background:none; border:1px solid var(--border); border-radius:50px; padding:3px 10px; font-family:var(--font-b); font-size:.7rem; font-weight:600; color:var(--text-mid); cursor:pointer; transition:all .2s; }
+.ocr-copy-btn:hover { border-color:var(--rust); color:var(--rust); }
+.ocr-text-preview { font-family:var(--font-m); font-size:.78rem; color:var(--text-mid); line-height:1.7; max-height:160px; overflow-y:auto; white-space:pre-wrap; background:var(--cream); border-radius:var(--r-sm); padding:12px; border:1px solid var(--border); }
+.ocr-meta { display:flex; gap:16px; margin-top:10px; font-size:.72rem; color:var(--text-light); }
+.error-card { background:#FFF5F5; border:1.5px solid #FEB2B2; border-radius:var(--r-md); padding:20px; display:flex; flex-direction:column; gap:12px; animation:fadeUp .3s ease both; }
+.error-card-icon { font-size:28px; text-align:center; }
+.error-card-body strong { display:block; font-size:.95rem; font-weight:700; color:var(--error-dark); margin-bottom:4px; }
+.error-card-body p { font-size:.82rem; color:#742A2A; line-height:1.5; }
+.error-card-body code { font-family:var(--font-m); font-size:.75rem; background:#FFE5E5; padding:1px 5px; border-radius:3px; }
+.error-card-actions { display:flex; gap:10px; }
+.btn-error-retry { flex:1; background:var(--error-red); color:#fff; border:none; border-radius:50px; padding:10px 16px; font-family:var(--font-b); font-size:.85rem; font-weight:600; cursor:pointer; }
+.btn-error-retry:hover { background:var(--error-dark); }
+.btn-error-back  { flex:1; background:none; border:1.5px solid #FEB2B2; color:#742A2A; border-radius:50px; padding:10px 16px; font-family:var(--font-b); font-size:.85rem; font-weight:600; cursor:pointer; }
+
+/* ═══════════════════════════════════════════════════════════════════════════
+   SCREEN 4 — RESULTS  (shared wrappers)
+═══════════════════════════════════════════════════════════════════════════ */
+.results-body { flex:1; padding:0 0 100px; }
+.summary-banner { background:var(--forest); padding:20px 24px; display:flex; align-items:center; justify-content:space-between; gap:16px; }
+.summary-text h3 { font-family:var(--font-d); font-size:1.1rem; color:#fff; margin-bottom:3px; }
+.summary-text p  { font-size:.78rem; color:rgba(255,255,255,.6); }
+.summary-badges  { display:flex; gap:8px; flex-wrap:wrap; justify-content:flex-end; }
+.badge { font-size:.7rem; font-weight:600; padding:4px 10px; border-radius:50px; border:1px solid rgba(255,255,255,.2); color:rgba(255,255,255,.85); background:rgba(255,255,255,.08); white-space:nowrap; }
+.ocr-panel { margin:16px 24px 0; background:var(--card-bg); border:1px solid var(--border); border-radius:var(--r-md); overflow:hidden; }
+.ocr-panel-header { display:flex; align-items:center; justify-content:space-between; padding:12px 16px; cursor:pointer; user-select:none; }
+.ocr-panel-header span { font-size:.82rem; font-weight:600; color:var(--text-dark); display:flex; align-items:center; gap:6px; }
+.ocr-toggle { transition:transform .3s; font-size:12px; color:var(--text-light); }
+.ocr-panel.open .ocr-toggle { transform:rotate(180deg); }
+.ocr-panel-body { display:none; border-top:1px solid var(--border); padding:14px 16px; }
+.ocr-panel.open .ocr-panel-body { display:block; }
+.ocr-panel-body pre { font-family:var(--font-m); font-size:.76rem; color:var(--text-mid); white-space:pre-wrap; line-height:1.6; max-height:200px; overflow-y:auto; }
+.filter-row { padding:16px 24px 0; display:flex; gap:8px; overflow-x:auto; scrollbar-width:none; }
+.filter-row::-webkit-scrollbar { display:none; }
+.filter-chip { display:inline-flex; align-items:center; gap:5px; background:var(--card-bg); border:1.5px solid var(--border); border-radius:50px; padding:7px 14px; font-size:.78rem; font-weight:500; color:var(--text-mid); cursor:pointer; white-space:nowrap; transition:all .2s; flex-shrink:0; }
+.filter-chip.active { background:var(--rust); border-color:var(--rust); color:#fff; }
+.filter-chip:hover:not(.active) { border-color:var(--rust-light); color:var(--rust); }
+.results-list { padding:16px 24px 0; display:flex; flex-direction:column; gap:20px; }
+.scan-again-wrap { padding:20px 24px 0; }
+.btn-scan-again { width:100%; background:var(--forest); color:#fff; font-family:var(--font-b); font-size:.95rem; font-weight:600; border:none; border-radius:50px; padding:15px 24px; cursor:pointer; display:flex; align-items:center; justify-content:center; gap:8px; transition:background .2s,transform .2s; }
+.btn-scan-again:hover { background:var(--forest-mid); transform:translateY(-2px); }
+
+/* ═══════════════════════════════════════════════════════════════════════════
+   DISH CARD COMPONENTS
+   Each dish from /api/analyse gets one full card.
+   Layout: header → score banner → description → ingredients →
+           allergens → dietary tags → (expand) details
+═══════════════════════════════════════════════════════════════════════════ */
+.dish-card {
+  background: var(--card-bg);
+  border-radius: var(--r-lg);
+  border: 1px solid var(--border);
+  box-shadow: var(--shadow-sm);
+  overflow: hidden;
+  transition: transform .2s, box-shadow .2s;
+  animation: fadeUp .5s cubic-bezier(.22,1,.36,1) both;
+}
+.dish-card:hover { transform: translateY(-3px); box-shadow: var(--shadow-md); }
+
+/* ── Card header ── */
+.dc-header {
+  padding: 18px 18px 14px;
+  display: flex;
+  gap: 14px;
+  align-items: flex-start;
+  border-bottom: 1px solid var(--border);
+}
+.dc-emoji {
+  width: 60px; height: 60px;
+  background: var(--cream);
+  border-radius: var(--r-md);
+  display: flex; align-items: center; justify-content: center;
+  font-size: 30px;
+  flex-shrink: 0;
+  border: 1px solid var(--border);
+}
+.dc-title-block { flex: 1; min-width: 0; }
+.dc-original { font-family: var(--font-d); font-size: 1.1rem; font-weight: 700; color: var(--text-dark); line-height: 1.2; margin-bottom: 3px; }
+.dc-translation { font-size: .82rem; color: var(--rust); font-weight: 600; margin-bottom: 3px; }
+.dc-origin { font-size: .72rem; color: var(--text-light); font-style: italic; }
+.dc-price {
+  font-size: 1.1rem; font-weight: 800;
+  color: var(--forest); flex-shrink: 0;
+  align-self: flex-start;
+}
+
+/* ── Recommendation score bar ── */
+.dc-score-bar {
+  padding: 12px 18px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  background: var(--cream);
+  border-bottom: 1px solid var(--border);
+}
+.dc-score-label { font-size: .7rem; font-weight: 700; text-transform: uppercase; letter-spacing: .07em; color: var(--text-light); white-space: nowrap; }
+.dc-score-track { flex: 1; height: 6px; background: var(--border); border-radius: 3px; overflow: hidden; }
+.dc-score-fill  { height: 100%; border-radius: 3px; transition: width .8s cubic-bezier(.22,1,.36,1); }
+/* score colours: 1-4 muted, 5-7 amber, 8-10 forest */
+.dc-score-fill.low  { background: #CBD5E0; }
+.dc-score-fill.mid  { background: #ECC94B; }
+.dc-score-fill.high { background: var(--forest); }
+.dc-score-badge {
+  min-width: 36px; height: 36px;
+  border-radius: 50%;
+  display: flex; align-items: center; justify-content: center;
+  font-size: .85rem; font-weight: 800;
+  flex-shrink: 0;
+}
+.dc-score-badge.low  { background: #EDF2F7; color: var(--text-mid); }
+.dc-score-badge.mid  { background: var(--amber-bg); color: var(--amber-text); }
+.dc-score-badge.high { background: var(--green-bg); color: var(--green-text); }
+.dc-score-stars { font-size: .9rem; }
+
+/* ── Description ── */
+.dc-desc {
+  padding: 14px 18px;
+  font-size: .84rem;
+  color: var(--text-mid);
+  line-height: 1.65;
+  border-bottom: 1px solid var(--border);
+}
+
+/* ── Ingredients ── */
+.dc-ingredients { padding: 14px 18px; border-bottom: 1px solid var(--border); }
+.dc-section-label {
+  font-size: .7rem; font-weight: 700; text-transform: uppercase;
+  letter-spacing: .08em; color: var(--text-light);
+  margin-bottom: 10px; display: flex; align-items: center; gap: 6px;
+}
+.dc-ingredient-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.dc-ingredient-chip {
+  background: var(--cream); border: 1px solid var(--border);
+  border-radius: 50px; padding: 4px 11px;
+  font-size: .73rem; font-weight: 500; color: var(--text-mid);
+}
+
+/* ── Allergens ── */
+.dc-allergens { padding: 14px 18px; border-bottom: 1px solid var(--border); }
+.dc-allergen-banner {
+  background: var(--warn-bg); border: 1px solid var(--warn-border);
+  border-radius: var(--r-sm); padding: 10px 12px;
+  display: flex; align-items: flex-start; gap: 8px;
+}
+.dc-allergen-banner .warn-lede {
+  font-size: .72rem; font-weight: 700; color: #A05A20;
+  display: block; margin-bottom: 6px;
+}
+.dc-allergen-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.dc-allergen-chip {
+  background: #fff; border: 1px solid var(--warn-border);
+  border-radius: 50px; padding: 3px 10px;
+  font-size: .7rem; font-weight: 600; color: #A05A20;
+  display: inline-flex; align-items: center; gap: 4px;
+}
+
+/* ── Dietary tags ── */
+.dc-dietary { padding: 14px 18px; display: flex; flex-wrap: wrap; gap: 7px; }
+.dc-diet-tag {
+  display: inline-flex; align-items: center; gap: 4px;
+  border-radius: 50px; padding: 4px 11px;
+  font-size: .7rem; font-weight: 700;
+  border: 1.5px solid;
+}
+.dc-diet-tag.green  { background: var(--green-bg);  color: var(--green-text);  border-color: var(--green-border); }
+.dc-diet-tag.blue   { background: var(--blue-bg);   color: var(--blue-text);   border-color: var(--blue-border); }
+.dc-diet-tag.amber  { background: var(--amber-bg);  color: var(--amber-text);  border-color: var(--amber-border); }
+.dc-diet-tag.purple { background: var(--purple-bg); color: var(--purple-text); border-color: var(--purple-border); }
+.dc-diet-tag.rust   { background: #FEF0E8; color: var(--rust-dark); border-color: #F0C9A0; }
+
+/* ── Expand / collapse toggle ── */
+.dc-toggle-btn {
+  width: 100%; background: none; border: none; border-top: 1px solid var(--border);
+  padding: 11px 18px; display: flex; align-items: center; justify-content: center;
+  gap: 6px; font-family: var(--font-b); font-size: .78rem; font-weight: 600;
+  color: var(--rust); cursor: pointer; transition: background .2s;
+}
+.dc-toggle-btn:hover { background: #FEF7F2; }
+.dc-toggle-btn .dc-chevron { transition: transform .3s; font-size: 11px; }
+.dish-card.expanded .dc-chevron { transform: rotate(180deg); }
+.dc-extra { display: none; border-top: 1px solid var(--border); }
+.dish-card.expanded .dc-extra { display: block; }
+
+/* ── No-allergen notice ── */
+.dc-safe-notice {
+  display: flex; align-items: center; gap: 8px;
+  background: var(--green-bg); border: 1px solid var(--green-border);
+  border-radius: var(--r-sm); padding: 9px 12px;
+  font-size: .78rem; font-weight: 600; color: var(--green-text);
+}
+
+/* ─── Toast ── */
+.toast { position:fixed; bottom:24px; left:50%; transform:translateX(-50%) translateY(20px); background:#2A2A28; color:#fff; padding:12px 20px; border-radius:50px; font-size:.85rem; font-weight:500; opacity:0; pointer-events:none; transition:all .3s cubic-bezier(.22,1,.36,1); z-index:9999; white-space:nowrap; max-width:90vw; text-align:center; }
+.toast.show { opacity:1; transform:translateX(-50%) translateY(0); pointer-events:auto; }
+
+/* ─── Responsive ── */
+@media (max-width:480px) { .hero-title { font-size:2rem; } }
+@media (min-width:640px) { .screen { max-width:480px; margin:0 auto; box-shadow:var(--shadow-lg); } body { background:#E8E3DC; } }
+</style>
+</head>
+<body>
+
+<!-- ═══ SCREEN 1 — LANDING ═══════════════════════════════════════════════ -->
+<section id="screen-landing" class="screen active">
+  <nav class="nav-bar">
+    <span class="nav-logo" onclick="showScreen('screen-landing')">
+      <span class="globe">🌐</span>Global Foodie
+    </span>
+  </nav>
+  <div class="landing-hero">
+    <div style="position:relative;z-index:1">
+      <div class="hero-eyebrow"><svg width="8" height="8" viewBox="0 0 8 8" fill="currentColor"><circle cx="4" cy="4" r="4"/></svg>AI-Powered Translation</div>
+      <h1 class="hero-title">Discover <em>World</em><br>Cuisine</h1>
+      <p class="hero-sub">Scan any menu and get instant translation, cultural context, and AI-powered dish analysis.</p>
+    </div>
+  </div>
+  <div class="cta-card">
+    <div class="cta-icon">📖</div>
+    <h3>Discover World Cuisine</h3>
+    <p>Scan any dish to learn its name, history, ingredients, and nutritional information</p>
+    <button class="btn-primary" onclick="showScreen('screen-upload')">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><rect x="2" y="3" width="20" height="14" rx="2"/><path d="M12 17v4m-4 0h8"/></svg>
+      Scan a Menu
+    </button>
+  </div>
+  <div class="features-section">
+    <div class="section-label">Features</div>
+    <div class="features-grid">
+      <div class="feature-card"><div class="feature-icon rust">🌍</div><h4>50+ Languages</h4><p>Translate menus from around the world</p></div>
+      <div class="feature-card"><div class="feature-icon forest">🤖</div><h4>Claude AI Analysis</h4><p>Deep dish intelligence from Claude</p></div>
+      <div class="feature-card"><div class="feature-icon forest">⚠️</div><h4>Allergen Safety</h4><p>Detect 9 major allergen groups</p></div>
+      <div class="feature-card"><div class="feature-icon rust">⭐</div><h4>Smart Scoring</h4><p>AI recommendation scores 1–10</p></div>
+    </div>
+  </div>
+  <div class="recent-section">
+    <div class="section-label">Recent Scans</div>
+    <div class="recent-list">
+      <div class="recent-item" onclick="showScreen('screen-upload')">
+        <div class="recent-thumb">🍝</div>
+        <div class="recent-info"><h4>Spaghetti alla Carbonara</h4><p>Il Buco · Rome · Today</p></div>
+        <span class="tag-pill italian">Italian</span><span style="color:var(--text-light)">›</span>
+      </div>
+      <div class="recent-item" onclick="showScreen('screen-upload')">
+        <div class="recent-thumb">🍜</div>
+        <div class="recent-info"><h4>Pad Thai Goong Sod</h4><p>Thip Samai · Bangkok · Yesterday</p></div>
+        <span class="tag-pill thai">Thai</span><span style="color:var(--text-light)">›</span>
+      </div>
+      <div class="recent-item" onclick="showScreen('screen-upload')">
+        <div class="recent-thumb">🍱</div>
+        <div class="recent-info"><h4>Gyūdon Deluxe Set</h4><p>Yoshinoya · Tokyo · 3 days ago</p></div>
+        <span class="tag-pill japanese">Japanese</span><span style="color:var(--text-light)">›</span>
+      </div>
+    </div>
+  </div>
+  <nav class="tab-bar">
+    <button class="tab-item active" onclick="showScreen('screen-landing')"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M10 20v-6h4v6h5v-8h3L12 3 2 12h3v8z"/></svg>Home</button>
+    <button class="tab-item" onclick="showScreen('screen-upload')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><polyline points="17 21 17 13 7 13 7 21"/><polyline points="7 3 7 8 15 8"/></svg>Saved</button>
+    <button class="tab-item" onclick="showScreen('screen-upload')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>Scan</button>
+    <button class="tab-item" onclick="showScreen('screen-results')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg>Results</button>
+  </nav>
+</section>
+
+<!-- ═══ SCREEN 2 — UPLOAD ═════════════════════════════════════════════════ -->
+<section id="screen-upload" class="screen">
+  <nav class="nav-bar light">
+    <button class="nav-back" onclick="showScreen('screen-landing')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="15 18 9 12 15 6"/></svg>Back</button>
+    <span class="nav-title">Scan Menu</span>
+    <div style="width:48px"></div>
+  </nav>
+  <div class="upload-hero">
+    <div class="upload-hero-bg"></div>
+    <div class="scan-frame">
+      <div class="scan-corner tl"></div><div class="scan-corner tr"></div>
+      <div class="scan-corner bl"></div><div class="scan-corner br"></div>
+      <img id="scanPreviewImg" class="scan-preview" alt="Preview" />
+      <div class="scan-placeholder" id="scanPlaceholder"><div class="cam-icon">📷</div><span>Position menu in frame</span></div>
+    </div>
+    <div class="scan-hints"><div class="scan-hint">✨ Good lighting helps</div><div class="scan-hint">🔍 Get close to menu</div></div>
+  </div>
+  <div class="upload-body">
+    <div class="server-status-row"><div class="server-pill checking" id="serverPill"><span class="srv-dot"></span><span id="serverPillText">Checking server…</span></div></div>
+    <div class="drop-zone" id="dropZone">
+      <input type="file" id="fileInput" accept="image/*" onchange="handleFileSelect(event)" />
+      <div class="drop-icon" id="dropIcon">📄</div>
+      <h3 id="dropTitle">Upload Menu Photo</h3>
+      <p id="dropSubtitle">Drag &amp; drop your photo here, or <span class="browse-link">browse files</span></p>
+      <p style="font-size:.72rem;color:var(--text-light)">JPG · PNG · WEBP · TIFF up to 10 MB</p>
+    </div>
+    <div class="file-info-strip" id="fileInfoStrip">
+      <span>📎</span><span class="fi-name" id="fileInfoName"></span>
+      <span id="fileInfoSize" style="flex-shrink:0;color:var(--green-text)"></span>
+      <button class="fi-remove" onclick="clearFile()">✕</button>
+    </div>
+    <div class="upload-progress-bar" id="uploadProgressBar">
+      <label><span>Uploading to server…</span><span id="uploadPct">0%</span></label>
+      <div class="track"><div class="fill" id="uploadFill"></div></div>
+    </div>
+    <button class="btn-capture" id="captureBtn" onclick="startProcessing()" disabled>📷 Capture &amp; Scan</button>
+    <div class="upload-tips">
+      <div class="tip-item"><span class="tip-dot"></span><span>Ensure the menu text is clearly visible and in focus</span></div>
+      <div class="tip-item"><span class="tip-dot"></span><span>Capture the full menu or a specific section to translate</span></div>
+      <div class="tip-item"><span class="tip-dot"></span><span>Best results in natural light or bright indoor environments</span></div>
+    </div>
+  </div>
+  <nav class="tab-bar">
+    <button class="tab-item" onclick="showScreen('screen-landing')"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M10 20v-6h4v6h5v-8h3L12 3 2 12h3v8z"/></svg>Home</button>
+    <button class="tab-item" onclick="showScreen('screen-upload')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><polyline points="17 21 17 13 7 13 7 21"/><polyline points="7 3 7 8 15 8"/></svg>Saved</button>
+    <button class="tab-item active"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>Scan</button>
+    <button class="tab-item" onclick="showScreen('screen-results')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg>Results</button>
+  </nav>
+</section>
+
+<!-- ═══ SCREEN 3 — PROCESSING ═════════════════════════════════════════════ -->
+<section id="screen-processing" class="screen">
+  <nav class="nav-bar light">
+    <button class="nav-back" onclick="cancelProcessing()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="15 18 9 12 15 6"/></svg>Cancel</button>
+    <span class="nav-title">Analysing Menu</span>
+    <div style="width:48px"></div>
+  </nav>
+  <div class="processing-body">
+    <div class="processing-preview">
+      <img id="processingImg" src="" alt="" />
+      <div class="processing-overlay"><span id="overlayMsg">🔍 Preparing…</span></div>
+    </div>
+    <div>
+      <div class="progress-track"><div class="progress-fill" id="progressFill"></div></div>
+      <div class="progress-label" id="progressLabel">0%</div>
+    </div>
+    <div class="steps-card">
+      <div class="steps-title">Processing Pipeline</div>
+      <div class="step-item" id="step-1">
+        <div class="step-num pending" id="step-1-num">1</div>
+        <div class="step-info"><h4>Image Upload</h4><p id="step-1-detail">Sending image to server</p></div>
+        <div class="step-spinner"></div><span class="step-check">✓</span>
+      </div>
+      <div class="step-item" id="step-2">
+        <div class="step-num pending" id="step-2-num">2</div>
+        <div class="step-info"><h4>OCR Extraction</h4><p id="step-2-detail">Google Vision scanning text</p></div>
+        <div class="step-spinner"></div><span class="step-check">✓</span>
+      </div>
+      <div class="step-item" id="step-3">
+        <div class="step-num pending" id="step-3-num">3</div>
+        <div class="step-info"><h4>AI Analysis</h4><p id="step-3-detail">Claude analysing each dish</p></div>
+        <div class="step-spinner"></div><span class="step-check">✓</span>
+      </div>
+      <div class="step-item" id="step-4">
+        <div class="step-num pending" id="step-4-num">4</div>
+        <div class="step-info"><h4>Rendering Results</h4><p id="step-4-detail">Building dish cards</p></div>
+        <div class="step-spinner"></div><span class="step-check">✓</span>
+      </div>
+    </div>
+    <div class="ocr-preview-card hidden" id="ocrPreviewCard">
+      <h4>Extracted Text <button class="ocr-copy-btn" onclick="copyOcrText()">Copy</button></h4>
+      <div class="ocr-text-preview" id="ocrTextPreview"></div>
+      <div class="ocr-meta">
+        <span>📝 <span id="ocrCharCount">0</span> chars</span>
+        <span>⏱ <span id="ocrElapsed">—</span></span>
+        <span id="ocrDemoTag" class="hidden">🎭 Demo</span>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ═══ SCREEN 4 — RESULTS ════════════════════════════════════════════════ -->
+<section id="screen-results" class="screen">
+  <nav class="nav-bar light">
+    <button class="nav-back" onclick="showScreen('screen-landing')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="15 18 9 12 15 6"/></svg>Home</button>
+    <span class="nav-title">Menu Analysis</span>
+    <div style="display:flex;gap:12px">
+      <button class="nav-icon-btn" onclick="handleShare()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><line x1="8.59" y1="13.51" x2="15.42" y2="17.49"/><line x1="15.41" y1="6.51" x2="8.59" y2="10.49"/></svg></button>
+    </div>
+  </nav>
+  <div class="results-body">
+    <div class="summary-banner">
+      <div class="summary-text">
+        <h3 id="menuRestaurantName">Menu Analysis</h3>
+        <p id="menuItemCount">0 dishes found</p>
+      </div>
+      <div class="summary-badges">
+        <span class="badge" id="modeBadge">✦ AI Enhanced</span>
+        <span class="badge" id="aiTimeBadge" class="hidden"></span>
+      </div>
+    </div>
+    <div class="ocr-panel" id="ocrPanel">
+      <div class="ocr-panel-header" onclick="toggleOcrPanel()">
+        <span>📄 Extracted Menu Text <span class="ocr-toggle">▼</span></span>
+        <span style="font-size:.72rem;color:var(--text-light)" id="ocrPanelMeta"></span>
+      </div>
+      <div class="ocr-panel-body"><pre id="ocrPanelText"></pre></div>
+    </div>
+    <div class="filter-row">
+      <button class="filter-chip active" onclick="filterDishes(this,'all')">All Dishes</button>
+      <button class="filter-chip" onclick="filterDishes(this,'vegetarian')">🌿 Vegetarian</button>
+      <button class="filter-chip" onclick="filterDishes(this,'vegan')">🌱 Vegan</button>
+      <button class="filter-chip" onclick="filterDishes(this,'gluten-free')">🌾 Gluten-Free</button>
+      <button class="filter-chip" onclick="filterDishes(this,'spicy')">🌶️ Spicy</button>
+      <button class="filter-chip" onclick="filterDishes(this,'top')">⭐ Top Picks</button>
+    </div>
+    <div class="results-list" id="resultsList"></div>
+    <div class="scan-again-wrap"><button class="btn-scan-again" onclick="showScreen('screen-upload')">📷 Scan Another Menu</button></div>
+  </div>
+  <nav class="tab-bar">
+    <button class="tab-item" onclick="showScreen('screen-landing')"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M10 20v-6h4v6h5v-8h3L12 3 2 12h3v8z"/></svg>Home</button>
+    <button class="tab-item" onclick="showScreen('screen-upload')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><polyline points="17 21 17 13 7 13 7 21"/><polyline points="7 3 7 8 15 8"/></svg>Saved</button>
+    <button class="tab-item" onclick="showScreen('screen-upload')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>Scan</button>
+    <button class="tab-item active"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg>Results</button>
+  </nav>
+</section>
+
+<div class="toast" id="toast"></div>
+
+<!-- ═══════════════════════════════════════════════════════════════════════
+     JAVASCRIPT
+═══════════════════════════════════════════════════════════════════════ -->
+<script>
+'use strict';
+
+/* ────────────────────────────────────────────────────────────────────────
+   API config — all calls go to the Express backend
+───────────────────────────────────────────────────────────────────────── */
+const API = {
+  BASE:    window.location.origin,
+  OCR:     '/api/ocr',
+  ANALYSE: '/api/analyse',
+  HEALTH:  '/api/health',
+  STATUS:  '/api/status',
+};
+
+/* ────────────────────────────────────────────────────────────────────────
+   State
+───────────────────────────────────────────────────────────────────────── */
+const state = {
+  file:       null,
+  previewUrl: null,
+  ocrText:    '',
+  ocrMeta:    null,
+  dishes:     [],      // array of dish objects from /api/analyse
+  aiMeta:     null,    // { elapsedMs, dishCount, demoMode }
+  abortCtrl:  null,
+};
+
+/* ────────────────────────────────────────────────────────────────────────
+   Navigation
+───────────────────────────────────────────────────────────────────────── */
+function showScreen(id) {
+  document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+  const el = document.getElementById(id);
+  if (el) el.classList.add('active');
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+
+/* ────────────────────────────────────────────────────────────────────────
+   Toast
+───────────────────────────────────────────────────────────────────────── */
+function showToast(msg, ms = 3200) {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  clearTimeout(t._t);
+  t._t = setTimeout(() => t.classList.remove('show'), ms);
+}
+
+/* ────────────────────────────────────────────────────────────────────────
+   Server health check
+───────────────────────────────────────────────────────────────────────── */
+async function checkServerHealth() {
+  const pill = document.getElementById('serverPill');
+  const txt  = document.getElementById('serverPillText');
+  pill.className  = 'server-pill checking';
+  txt.textContent = 'Checking functions…';
+  try {
+    // Netlify Functions can have a cold start — allow 12 seconds
+    const [hr, sr] = await Promise.all([
+      fetch(API.HEALTH, { signal: AbortSignal.timeout(12000) }),
+      fetch(API.STATUS, { signal: AbortSignal.timeout(12000) }),
+    ]);
+    if (!hr.ok) throw new Error(`HTTP ${hr.status}`);
+    const s = await sr.json();
+    if (!s.visionKeyConfigured || !s.anthropicKeyConfigured) {
+      pill.className  = 'server-pill demo';
+      const missing = [!s.visionKeyConfigured && 'Vision', !s.anthropicKeyConfigured && 'Anthropic'].filter(Boolean).join(' & ');
+      txt.textContent = `⚠️ Demo mode — ${missing} key(s) not set`;
+    } else {
+      pill.className  = 'server-pill online';
+      txt.textContent = '✓ Netlify Functions ready — Vision & AI configured';
+    }
+  } catch (e) {
+    pill.className  = 'server-pill offline';
+    txt.textContent = '✕ Functions unreachable — check Netlify deploy logs';
+  }
+}
+
+/* ────────────────────────────────────────────────────────────────────────
+   File handling
+───────────────────────────────────────────────────────────────────────── */
+function handleFileSelect(e) { const f = e.target.files[0]; if (f) uploadImage(f); }
+
+const dropZone = document.getElementById('dropZone');
+dropZone.addEventListener('dragover',  e => { e.preventDefault(); dropZone.classList.add('drag-over'); });
+dropZone.addEventListener('dragleave', ()  => dropZone.classList.remove('drag-over'));
+dropZone.addEventListener('drop', e => {
+  e.preventDefault(); dropZone.classList.remove('drag-over');
+  const f = e.dataTransfer.files[0];
+  if (f?.type.startsWith('image/')) uploadImage(f);
+  else showToast('⚠️ Please drop an image file');
+});
+
+function uploadImage(file) {
+  if (!file.type.startsWith('image/')) { showToast('⚠️ Only image files accepted (JPG, PNG, WEBP…)'); return; }
+  if (file.size > 10 * 1024 * 1024) { showToast('⚠️ File too large — maximum 10 MB'); return; }
+  if (state.previewUrl) URL.revokeObjectURL(state.previewUrl);
+  state.file       = file;
+  state.previewUrl = URL.createObjectURL(file);
+  const img = document.getElementById('scanPreviewImg');
+  img.src = state.previewUrl; img.style.display = 'block';
+  document.getElementById('scanPlaceholder').style.display = 'none';
+  document.getElementById('dropIcon').textContent    = '✅';
+  document.getElementById('dropTitle').textContent   = file.name.length > 28 ? file.name.slice(0,25)+'…' : file.name;
+  document.getElementById('dropSubtitle').innerHTML  = `<span style="color:var(--green-text);font-weight:600">${(file.size/1024).toFixed(0)} KB — ready to scan</span>`;
+  const strip = document.getElementById('fileInfoStrip');
+  document.getElementById('fileInfoName').textContent = file.name;
+  document.getElementById('fileInfoSize').textContent = `${(file.size/1024).toFixed(0)} KB`;
+  strip.classList.add('visible');
+  document.getElementById('captureBtn').disabled = false;
+  showToast('✅ Image ready — tap Capture & Scan');
+}
+
+function clearFile() {
+  state.file = null;
+  if (state.previewUrl) { URL.revokeObjectURL(state.previewUrl); state.previewUrl = null; }
+  document.getElementById('scanPreviewImg').style.display = 'none';
+  document.getElementById('scanPlaceholder').style.display = '';
+  document.getElementById('fileInfoStrip').classList.remove('visible');
+  document.getElementById('dropIcon').textContent    = '📄';
+  document.getElementById('dropTitle').textContent   = 'Upload Menu Photo';
+  document.getElementById('dropSubtitle').innerHTML  = 'Drag &amp; drop your photo here, or <span class="browse-link">browse files</span>';
+  document.getElementById('fileInput').value         = '';
+  document.getElementById('captureBtn').disabled     = true;
+}
+
+/* ────────────────────────────────────────────────────────────────────────
+   Processing pipeline helpers
+───────────────────────────────────────────────────────────────────────── */
+const delay = ms => new Promise(r => setTimeout(r, ms));
+
+function setStep(n, s) {
+  const item = document.getElementById(`step-${n}`);
+  const num  = document.getElementById(`step-${n}-num`);
+  item.className = `step-item ${s}`;
+  num.className  = `step-num ${s}`;
+  if (s === 'done') num.textContent = '';
+}
+function setStepDetail(n, msg) { const p = document.getElementById(`step-${n}-detail`); if (p) p.textContent = msg; }
+function setProgress(pct, label) {
+  document.getElementById('progressFill').style.width  = pct + '%';
+  document.getElementById('progressLabel').textContent = label || pct + '%';
+}
+function setOverlay(msg) { const el = document.getElementById('overlayMsg'); if (el) el.textContent = msg; }
+
+/* ────────────────────────────────────────────────────────────────────────
+   Main processing pipeline
+   Step 1 → upload image  →  /api/ocr   (XHR for progress events)
+   Step 2 → surface OCR result
+   Step 3 → send text     →  /api/analyse  (fetch)
+   Step 4 → render cards
+───────────────────────────────────────────────────────────────────────── */
+async function startProcessing() {
+  if (!state.file) { showToast('⚠️ Please select an image first'); return; }
+
+  document.getElementById('processingImg').src = state.previewUrl;
+  showScreen('screen-processing');
+
+  [1,2,3,4].forEach(n => setStep(n, 'pending'));
+  document.getElementById('ocrPreviewCard').classList.add('hidden');
+  const errCard = document.getElementById('processingErrorCard');
+  if (errCard) errCard.remove();
+  setProgress(0);
+  setOverlay('🔍 Preparing image…');
+
+  state.abortCtrl = new AbortController();
+
+  try {
+    /* ── Step 1: Upload + OCR ─────────────────────────────────────────── */
+    setStep(1, 'active');
+    setStepDetail(1, `Uploading ${(state.file.size/1024).toFixed(0)} KB to server…`);
+    setProgress(5, '5%');
+
+    const progBar  = document.getElementById('uploadProgressBar');
+    const progFill = document.getElementById('uploadFill');
+    const progPct  = document.getElementById('uploadPct');
+    progBar.classList.add('visible');
+
+    const ocrResult = await uploadForOCR(state.file, state.abortCtrl.signal, pct => {
+      progFill.style.width  = pct + '%';
+      progPct.textContent   = pct + '%';
+      setProgress(5 + Math.round(pct * 0.4), `Uploading… ${pct}%`);
+    });
+
+    progBar.classList.remove('visible');
+    setStep(1, 'done');
+    setStepDetail(1, `Received — ${ocrResult.meta.charCount} characters extracted`);
+    setProgress(45, '45%');
+    setOverlay('✅ OCR complete');
+
+    /* ── Step 2: Surface OCR result ───────────────────────────────────── */
+    setStep(2, 'active');
+    setStepDetail(2, 'Surfacing extracted text…');
+    await delay(300);
+
+    state.ocrText = ocrResult.text;
+    state.ocrMeta = ocrResult.meta;
+    setStep(2, 'done');
+    setProgress(50, '50%');
+
+    const ocrCard = document.getElementById('ocrPreviewCard');
+    ocrCard.classList.remove('hidden');
+    document.getElementById('ocrTextPreview').textContent = state.ocrText;
+    document.getElementById('ocrCharCount').textContent   = state.ocrText.length;
+    document.getElementById('ocrElapsed').textContent     = state.ocrMeta?.elapsedMs ? `${state.ocrMeta.elapsedMs}ms` : '—';
+    if (state.ocrMeta?.demoMode) document.getElementById('ocrDemoTag').classList.remove('hidden');
+
+    /* ── Step 3: AI analysis via /api/analyse ─────────────────────────── */
+    setStep(3, 'active');
+    setStepDetail(3, 'Claude is reading the menu…');
+    setOverlay('🤖 Claude analysing each dish…');
+    setProgress(55, '55%');
+
+    const aiResult = await analyseMenuText(state.ocrText, state.abortCtrl.signal);
+    state.dishes  = aiResult.dishes;
+    state.aiMeta  = aiResult.meta;
+
+    setStep(3, 'done');
+    setStepDetail(3, `${state.dishes.length} dishes analysed`);
+    setProgress(85, '85%');
+    setOverlay(`✅ ${state.dishes.length} dishes ready`);
+
+    /* ── Step 4: Render ───────────────────────────────────────────────── */
+    setStep(4, 'active');
+    setStepDetail(4, 'Building dish cards…');
+    setOverlay('✨ Almost ready…');
+    await delay(350);
+    setStep(4, 'done');
+    setProgress(100, '100%');
+
+    await delay(300);
+    renderResults(state.dishes, state.ocrText, state.ocrMeta, state.aiMeta);
+    showScreen('screen-results');
+
+  } catch (err) {
+    if (err.name === 'AbortError') { showToast('🛑 Cancelled'); showScreen('screen-upload'); return; }
+    console.error('[Processing]', err);
+    showProcessingError(err);
+  }
+}
+
+function cancelProcessing() {
+  if (state.abortCtrl) state.abortCtrl.abort();
+  document.getElementById('uploadProgressBar').classList.remove('visible');
+  showScreen('screen-upload');
+}
+
+/* ────────────────────────────────────────────────────────────────────────
+   uploadForOCR  — XHR for real upload progress
+───────────────────────────────────────────────────────────────────────── */
+function uploadForOCR(file, signal, onProgress) {
+  return new Promise((resolve, reject) => {
+    const fd  = new FormData();
+    fd.append('image', file);
+    const xhr = new XMLHttpRequest();
+    xhr.open('POST', API.BASE + API.OCR);
+    xhr.upload.addEventListener('progress', e => {
+      if (e.lengthComputable) onProgress(Math.round(e.loaded / e.total * 100));
+    });
+    xhr.addEventListener('load', () => {
+      let data;
+      try { data = JSON.parse(xhr.responseText); } catch(_) { return reject(new Error('Server returned invalid JSON')); }
+      if (!data.ok) return reject(new Error(friendlyServerError(data)));
+      resolve({ text: data.text, meta: data.meta });
+    });
+    xhr.addEventListener('error',   () => reject(new Error('Network error — is the server running?')));
+    xhr.addEventListener('timeout', () => reject(new Error('Upload timed out.')));
+    signal?.addEventListener('abort', () => { xhr.abort(); reject(Object.assign(new Error('AbortError'),{name:'AbortError'})); });
+    xhr.timeout = 60_000;
+    xhr.send(fd);
+  });
+}
+
+/* ────────────────────────────────────────────────────────────────────────
+   analyseMenuText  — POST /api/analyse → { dishes, meta }
+───────────────────────────────────────────────────────────────────────── */
+async function analyseMenuText(text, signal) {
+  const res = await fetch(API.BASE + API.ANALYSE, {
+    method:  'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body:    JSON.stringify({ text }),
+    signal,
+  });
+  let data;
+  try { data = await res.json(); } catch(_) { throw new Error('AI endpoint returned invalid JSON'); }
+  if (!data.ok) throw new Error(friendlyServerError(data));
+  return { dishes: data.dishes, meta: data.meta };
+}
+
+function friendlyServerError({ error, code }) {
+  const MAP = {
+    AUTH_ERROR:       'API key is invalid. Check server configuration.',
+    PERMISSION_DENIED:'API not enabled — check Google Cloud or Anthropic permissions.',
+    QUOTA_EXCEEDED:   'API quota exceeded. Wait and retry.',
+    TIMEOUT:          'Request timed out. Try a smaller or clearer image.',
+    NO_TEXT_DETECTED: 'No text detected. Try a clearer photo with better lighting.',
+    AI_PARSE_ERROR:   'AI returned an unexpected format. Retry usually fixes this.',
+    MISSING_TEXT:     'No menu text was sent to the AI.',
+    MISSING_FILE:     'No image was received by the server.',
+    INVALID_FILE_TYPE:'Unsupported image format. Try JPG or PNG.',
+    INVALID_IMAGE:    'Image could not be read — it may be corrupt.',
+    CORS_BLOCKED:     'CORS error — check server ALLOWED_ORIGINS setting.',
+    INTERNAL_ERROR:   'Internal server error. Check server logs.',
+  };
+  return MAP[code] || error || 'Unknown server error.';
+}
+
+/* ────────────────────────────────────────────────────────────────────────
+   showProcessingError
+───────────────────────────────────────────────────────────────────────── */
+function showProcessingError(err) {
+  [1,2,3,4].forEach(n => {
+    const item = document.getElementById(`step-${n}`);
+    if (item?.classList.contains('active')) {
+      item.classList.replace('active','error');
+      const num = document.getElementById(`step-${n}-num`);
+      if (num) { num.className = 'step-num error'; num.textContent = '✕'; }
+    }
+  });
+  const body = document.querySelector('.processing-body');
+  let card = document.getElementById('processingErrorCard');
+  if (!card) { card = document.createElement('div'); card.id = 'processingErrorCard'; card.className = 'error-card'; body.appendChild(card); }
+  card.innerHTML = `
+    <div class="error-card-icon">❌</div>
+    <div class="error-card-body"><strong>Processing failed</strong><p>${escHtml(err.message)}</p><code>Check browser console &amp; server logs for details.</code></div>
+    <div class="error-card-actions">
+      <button class="btn-error-retry" onclick="retryProcessing()">Retry</button>
+      <button class="btn-error-back" onclick="showScreen('screen-upload')">Change Image</button>
+    </div>`;
+  card.classList.remove('hidden');
+  setOverlay('❌ Error — see details below');
+  document.getElementById('uploadProgressBar').classList.remove('visible');
+}
+function retryProcessing() { const c = document.getElementById('processingErrorCard'); if(c) c.remove(); startProcessing(); }
+
+/* ════════════════════════════════════════════════════════════════════════
+   RENDER FUNCTIONS  — the dish card component system
+   Each dish from /api/analyse becomes one renderDishCard() call.
+════════════════════════════════════════════════════════════════════════ */
+
+/**
+ * renderResults
+ * Populates the results screen with dish cards, summary info, and the
+ * collapsible OCR text panel.
+ */
+function renderResults(dishes, ocrText, ocrMeta, aiMeta) {
+  // OCR panel
+  document.getElementById('ocrPanelText').textContent = ocrText || '';
+  document.getElementById('ocrPanelMeta').textContent = ocrMeta?.charCount
+    ? `${ocrMeta.charCount} chars · ${ocrMeta.elapsedMs}ms OCR`
+    : '';
+
+  // Summary bar
+  const count = dishes.length;
+  document.getElementById('menuItemCount').textContent =
+    `${count} dish${count !== 1 ? 'es' : ''} · Claude AI analysed`;
+  if (aiMeta?.demoMode)  document.getElementById('modeBadge').textContent  = '🎭 Demo Mode';
+  if (aiMeta?.elapsedMs) {
+    const tb = document.getElementById('aiTimeBadge');
+    tb.textContent = `⚡ ${(aiMeta.elapsedMs/1000).toFixed(1)}s`;
+    tb.classList.remove('hidden');
+  }
+
+  const list = document.getElementById('resultsList');
+  list.innerHTML = '';
+
+  if (!count) {
+    list.innerHTML = '<p style="text-align:center;color:var(--text-light);padding:48px 0">No dishes found. Try a clearer photo.</p>';
+    return;
+  }
+
+  dishes.forEach((dish, i) => {
+    const card = renderDishCard(dish, i);
+    list.appendChild(card);
+  });
+}
+
+/**
+ * renderDishCard
+ * Builds the full DOM element for one dish from the AI response.
+ * @param {Object} dish  — normalised dish object from /api/analyse
+ * @param {number} index — for staggered animation
+ * @returns {HTMLElement}
+ */
+function renderDishCard(dish, index) {
+  const card = document.createElement('article');
+  card.className    = 'dish-card';
+  card.dataset.tags = buildTagIndex(dish);
+  card.style.animationDelay = `${index * 60}ms`;
+
+  card.innerHTML = `
+    ${renderCardHeader(dish)}
+    ${renderScoreBar(dish.recommendation_score)}
+    ${renderDescription(dish.description)}
+    ${renderIngredients(dish.ingredients)}
+    ${renderAllergens(dish.allergens)}
+    ${renderDietaryTags(dish.dietary_tags)}
+    <button class="dc-toggle-btn" onclick="toggleDishCard(this)">
+      <span>More details</span>
+      <span class="dc-chevron">▼</span>
+    </button>
+    <div class="dc-extra">
+      ${renderExtraDetails(dish)}
+    </div>`;
+
+  return card;
+}
+
+/* ── Header: emoji · name · translation · origin · price ── */
+function renderCardHeader(dish) {
+  const translation = dish.translation
+    ? `<div class="dc-translation">${escHtml(dish.translation)}</div>`
+    : '';
+  const origin = dish.cuisine_origin
+    ? `<div class="dc-origin">📍 ${escHtml(dish.cuisine_origin)}</div>`
+    : '';
+  const price = dish.price
+    ? `<div class="dc-price">${escHtml(dish.price)}</div>`
+    : '';
+  return `
+    <div class="dc-header">
+      <div class="dc-emoji">${dish.emoji || '🍽️'}</div>
+      <div class="dc-title-block">
+        <div class="dc-original">${escHtml(dish.dish_name)}</div>
+        ${translation}
+        ${origin}
+      </div>
+      ${price}
+    </div>`;
+}
+
+/* ── Recommendation score bar (1–10) ── */
+function renderScoreBar(score) {
+  score = Math.min(10, Math.max(1, score || 5));
+  const tier  = score >= 8 ? 'high' : score >= 5 ? 'mid' : 'low';
+  const stars = buildStars(score);
+  const label = score >= 8 ? '🔥 Highly recommended'
+              : score >= 5 ? '👍 Worth trying'
+              : '⚠️ Less popular';
+  return `
+    <div class="dc-score-bar">
+      <span class="dc-score-label">Rec. score</span>
+      <div class="dc-score-track">
+        <div class="dc-score-fill ${tier}" style="width:${score * 10}%"></div>
+      </div>
+      <div class="dc-score-badge ${tier}">${score}</div>
+      <span class="dc-score-stars" title="${label}">${stars}</span>
+    </div>`;
+}
+
+function buildStars(score) {
+  const filled  = Math.round(score / 2);          // 1-5 filled stars out of 5
+  const empty   = 5 - filled;
+  return '★'.repeat(filled) + '☆'.repeat(empty);
+}
+
+/* ── Description ── */
+function renderDescription(desc) {
+  if (!desc) return '';
+  return `<div class="dc-desc">${escHtml(desc)}</div>`;
+}
+
+/* ── Ingredients chip list ── */
+function renderIngredients(ingredients) {
+  if (!ingredients?.length) return '';
+  const chips = ingredients
+    .slice(0, 12)                                  // cap at 12 chips; rest in expanded
+    .map(i => `<span class="dc-ingredient-chip">${escHtml(i)}</span>`)
+    .join('');
+  return `
+    <div class="dc-ingredients">
+      <div class="dc-section-label">🧂 Key Ingredients</div>
+      <div class="dc-ingredient-chips">${chips}</div>
+    </div>`;
+}
+
+/* ── Allergen banner ── */
+function renderAllergens(allergens) {
+  if (!allergens?.length) {
+    return `
+      <div class="dc-allergens">
+        <div class="dc-safe-notice">✅ No major allergens detected</div>
+      </div>`;
+  }
+  const chips = allergens
+    .map(a => `<span class="dc-allergen-chip">${allergenEmoji(a)} ${escHtml(a)}</span>`)
+    .join('');
+  return `
+    <div class="dc-allergens">
+      <div class="dc-allergen-banner">
+        <span style="font-size:18px;flex-shrink:0">⚠️</span>
+        <div>
+          <span class="warn-lede">Contains allergens</span>
+          <div class="dc-allergen-chips">${chips}</div>
+        </div>
+      </div>
+    </div>`;
+}
+
+/* ── Dietary tags ── */
+const DIET_TAG_META = {
+  'vegetarian':      { icon: '🌿', cls: 'green'  },
+  'vegan':           { icon: '🌱', cls: 'green'  },
+  'gluten-free':     { icon: '🌾', cls: 'blue'   },
+  'dairy-free':      { icon: '🥛', cls: 'blue'   },
+  'nut-free':        { icon: '🥜', cls: 'blue'   },
+  'halal':           { icon: '☪️',  cls: 'green'  },
+  'kosher':          { icon: '✡️',  cls: 'blue'   },
+  'spicy':           { icon: '🌶️', cls: 'rust'   },
+  'contains-alcohol':{ icon: '🍷', cls: 'amber'  },
+  'raw':             { icon: '🥩', cls: 'amber'  },
+  'low-calorie':     { icon: '🥗', cls: 'green'  },
+  'high-protein':    { icon: '💪', cls: 'purple' },
+};
+
+function renderDietaryTags(tags) {
+  if (!tags?.length) return '';
+  const tagEls = tags.map(t => {
+    const meta = DIET_TAG_META[t] || { icon: '•', cls: 'blue' };
+    return `<span class="dc-diet-tag ${meta.cls}">${meta.icon} ${escHtml(t)}</span>`;
+  }).join('');
+  return `<div class="dc-dietary">${tagEls}</div>`;
+}
+
+/* ── Expanded details (shown on toggle) ── */
+function renderExtraDetails(dish) {
+  const allIngredients = dish.ingredients?.length > 12
+    ? dish.ingredients.slice(12).map(i => `<span class="dc-ingredient-chip">${escHtml(i)}</span>`).join('')
+    : null;
+
+  const extraIngHtml = allIngredients
+    ? `<div style="padding:14px 18px;border-bottom:1px solid var(--border)">
+         <div class="dc-section-label">🧂 All Ingredients</div>
+         <div class="dc-ingredient-chips">${allIngredients}</div>
+       </div>`
+    : '';
+
+  // Score rationale
+  const s = Math.min(10, Math.max(1, dish.recommendation_score || 5));
+  const rationale = s >= 8
+    ? 'Claude highly recommends this dish based on cultural significance, wide appeal, and clear ingredient quality.'
+    : s >= 5
+    ? 'A solid choice worth ordering — Claude finds this dish interesting and accessible.'
+    : 'Claude scores this lower due to niche appeal or limited available context. May still be excellent!';
+
+  return `
+    ${extraIngHtml}
+    <div style="padding:14px 18px;border-bottom:1px solid var(--border)">
+      <div class="dc-section-label">🤖 AI Recommendation</div>
+      <p style="font-size:.82rem;color:var(--text-mid);line-height:1.6">${rationale}</p>
+      <div style="margin-top:10px;display:flex;align-items:center;gap:8px">
+        <div style="flex:1;height:8px;background:var(--border);border-radius:4px;overflow:hidden">
+          <div style="height:100%;width:${s*10}%;background:${s>=8?'var(--forest)':s>=5?'#ECC94B':'#CBD5E0'};border-radius:4px;transition:width 1s ease"></div>
+        </div>
+        <strong style="font-size:.9rem;color:var(--text-dark)">${s}/10</strong>
+      </div>
+    </div>
+    <div style="padding:14px 18px">
+      <div class="dc-section-label">📋 Raw Data</div>
+      <div style="font-family:var(--font-m);font-size:.72rem;color:var(--text-light);background:var(--cream);border-radius:var(--r-sm);padding:10px;border:1px solid var(--border);line-height:1.6">
+        dish_name: ${escHtml(dish.dish_name)}<br>
+        translation: ${dish.translation ? escHtml(dish.translation) : 'null'}<br>
+        allergens: [${(dish.allergens||[]).map(escHtml).join(', ')}]<br>
+        dietary_tags: [${(dish.dietary_tags||[]).map(escHtml).join(', ')}]<br>
+        recommendation_score: ${dish.recommendation_score}<br>
+        cuisine_origin: ${dish.cuisine_origin ? escHtml(dish.cuisine_origin) : 'null'}
+      </div>
+    </div>`;
+}
+
+/* ── Toggle expand/collapse ── */
+function toggleDishCard(btn) {
+  const card = btn.closest('.dish-card');
+  card.classList.toggle('expanded');
+  btn.querySelector('span:first-child').textContent =
+    card.classList.contains('expanded') ? 'Less details' : 'More details';
+}
+
+/* ────────────────────────────────────────────────────────────────────────
+   Filter
+───────────────────────────────────────────────────────────────────────── */
+function buildTagIndex(dish) {
+  const tags = new Set(dish.dietary_tags || []);
+  if ((dish.recommendation_score || 0) >= 8) tags.add('top');
+  return Array.from(tags).join(',');
+}
+
+function filterDishes(btn, filter) {
+  document.querySelectorAll('.filter-chip').forEach(c => c.classList.remove('active'));
+  btn.classList.add('active');
+  document.querySelectorAll('.dish-card').forEach(card => {
+    const tags = card.dataset.tags || '';
+    card.style.display = (filter === 'all' || tags.includes(filter)) ? '' : 'none';
+  });
+}
+
+/* ────────────────────────────────────────────────────────────────────────
+   Misc helpers
+───────────────────────────────────────────────────────────────────────── */
+function toggleOcrPanel() { document.getElementById('ocrPanel').classList.toggle('open'); }
+
+function copyOcrText() {
+  navigator.clipboard.writeText(state.ocrText || '')
+    .then(() => showToast('📋 Copied to clipboard'))
+    .catch(() => showToast('⚠️ Copy failed — try selecting manually'));
+}
+
+function handleShare() {
+  if (navigator.share) navigator.share({ title: 'Global Foodie Scan', text: state.ocrText, url: location.href }).catch(()=>{});
+  else copyOcrText();
+}
+
+function escHtml(s) {
+  return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+}
+
+function allergenEmoji(a) {
+  const m = {Eggs:'🥚',Dairy:'🥛',Gluten:'🌾',Pork:'🐷',Nuts:'🥜',Shellfish:'🦐',Fish:'🐟',Soy:'🫘',Sesame:'🌰',Wheat:'🌾',Milk:'🥛'};
+  return m[a] || '⚠️';
+}
+
+/* ────────────────────────────────────────────────────────────────────────
+   Demo dishes (shown on results tab before any real scan)
+───────────────────────────────────────────────────────────────────────── */
+const DEMO_DISHES = [
+  { dish_name:'Spaghetti alla Carbonara', translation:null, description:'A classic Roman pasta made with eggs, Pecorino Romano, guanciale, and black pepper — no cream. The silky sauce forms when egg and cheese emulsify in the residual heat of the pasta.', ingredients:['spaghetti','guanciale','eggs','Pecorino Romano','black pepper'], allergens:['Gluten','Eggs','Dairy','Pork'], dietary_tags:[], recommendation_score:10, price:'€16', cuisine_origin:'Italian (Roman)', emoji:'🍝' },
+  { dish_name:"Penne all'Arrabbiata", translation:'Angry Penne', description:'"Arrabbiata" means angry — named for the chilli heat. A cucina povera staple from Lazio, bold and unapologetically spicy.', ingredients:['penne','tomatoes','garlic','red chilli','olive oil'], allergens:['Gluten'], dietary_tags:['vegetarian','vegan','spicy'], recommendation_score:8, price:'€13', cuisine_origin:'Italian (Roman)', emoji:'🌶️' },
+  { dish_name:'Risotto ai Funghi Porcini', translation:'Porcini Mushroom Risotto', description:'Arborio rice slowly coaxed with white wine and stock, folded with wild porcini and finished with butter and Parmigiano-Reggiano. A northern Italian classic.', ingredients:['Arborio rice','porcini mushrooms','white wine','stock','Parmigiano-Reggiano','butter','shallots'], allergens:['Dairy','Gluten'], dietary_tags:['vegetarian'], recommendation_score:9, price:'€18', cuisine_origin:'Italian (Northern)', emoji:'🍄' },
+  { dish_name:'Tiramisù della Casa', translation:'House Tiramisù', description:"The restaurant's signature version: Savoiardi soaked in espresso and Marsala, layered with mascarpone, dusted with Valrhona cocoa.", ingredients:['Savoiardi','espresso','Marsala wine','mascarpone','eggs','sugar','cocoa'], allergens:['Gluten','Eggs','Dairy'], dietary_tags:['contains-alcohol'], recommendation_score:9, price:'€7', cuisine_origin:'Italian (Veneto)', emoji:'🍮' },
+];
+
+/* ────────────────────────────────────────────────────────────────────────
+   Init
+───────────────────────────────────────────────────────────────────────── */
+document.addEventListener('DOMContentLoaded', () => {
+  renderResults(DEMO_DISHES, '(demo — scan a real menu to see live results)', null, null);
+  checkServerHealth();
+});
+</script>
+</body>
+</html>

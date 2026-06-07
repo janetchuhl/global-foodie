@@ -1,0 +1,47 @@
+# ─────────────────────────────────────────────────────────────────────────────
+#  netlify.toml — Global Foodie
+#  Tells Netlify how to build, where functions live, and how to route requests.
+# ─────────────────────────────────────────────────────────────────────────────
+
+[build]
+  publish   = "public"               # serve static files from /public
+  functions = "netlify/functions"    # serverless functions live here
+
+[functions]
+  node_bundler = "esbuild"           # fast bundler, handles node_modules cleanly
+  included_files = []
+
+# ── Redirect /api/* → Netlify Functions ───────────────────────────────────────
+# This means your frontend code (index.html) never needs to change.
+# /api/ocr     → /.netlify/functions/ocr
+# /api/analyse → /.netlify/functions/analyse
+# /api/health  → /.netlify/functions/health
+# /api/status  → /.netlify/functions/status
+
+[[redirects]]
+  from   = "/api/ocr"
+  to     = "/.netlify/functions/ocr"
+  status = 200
+
+[[redirects]]
+  from   = "/api/analyse"
+  to     = "/.netlify/functions/analyse"
+  status = 200
+
+[[redirects]]
+  from   = "/api/health"
+  to     = "/.netlify/functions/health"
+  status = 200
+
+[[redirects]]
+  from   = "/api/status"
+  to     = "/.netlify/functions/status"
+  status = 200
+
+# ── Security headers ──────────────────────────────────────────────────────────
+[[headers]]
+  for = "/*"
+  [headers.values]
+    X-Frame-Options        = "DENY"
+    X-Content-Type-Options = "nosniff"
+    Referrer-Policy        = "strict-origin-when-cross-origin"
